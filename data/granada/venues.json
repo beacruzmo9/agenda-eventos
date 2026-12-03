@@ -1,5 +1,6 @@
 [
   {"id": "auditorio-manuel-de-falla", "city": "granada", "name": "Auditorio Manuel de Falla", "address": "Paseo de los Mártires, s/n"},
+  {"id": "biblioteca-de-andalucia", "city": "granada", "name": "Biblioteca de Andalucía"},
   {"id": "biblioteca-universitaria", "city": "granada", "name": "Biblioteca Universitaria"},
   {"id": "campus-de-fuentenueva", "city": "granada", "name": "Campus de Fuentenueva"},
   {"id": "casa-de-porras", "city": "granada", "name": "Casa de Porras"},
