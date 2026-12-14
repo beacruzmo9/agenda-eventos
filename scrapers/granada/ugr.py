@@ -35,13 +35,14 @@ CATEGORY_MAP = [
 ACADEMIC_TITLE = re.compile(r"^\s*(seminario|defensa|lectura de tesis|webinar)\b", re.IGNORECASE)
 
 # Sedes fuera de Granada capital (Ceuta, Melilla, área metropolitana) o en línea.
-EXCLUDED_VENUES = ("ceuta", "melilla", "santa-fe", "actividad-en-linea")
+EXCLUDED_VENUES = ("ceuta", "melilla", "santa-fe", "actividad-en-linea", "videoconferencia", "zoom")
 
 # Unificar salas de un mismo edificio en un solo lugar.
 VENUE_ALIASES = [
     ("palacio-de-la-madraza", "la-madraza", "La Madraza (UGR)"),
     ("espacio-v-centenario", "espacio-v-centenario", "Espacio V Centenario (UGR)"),
     ("rectorado-universidad-de-granada-hospital-real", "hospital-real", "Hospital Real (UGR)"),
+    ("sala-planta-baja", "planta-baja", "Planta Baja"),
 ]
 MULTI_VENUE = ("ugr-varias-sedes", "Varias sedes (UGR)")
 

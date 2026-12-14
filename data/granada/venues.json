@@ -36,9 +36,7 @@
   {"id": "residencia-de-invitados-carmen-de-la-victoria", "city": "granada", "name": "Residencia de Invitados «Carmen de la Victoria»"},
   {"id": "sala-de-exposiciones-centro-de-arte-joven-rey-chico", "city": "granada", "name": "Sala de Exposiciones Centro de Arte Joven Rey Chico"},
   {"id": "sala-el-tren", "city": "granada", "name": "Sala El Tren", "address": "Ctra. de Málaga, 140"},
-  {"id": "sala-planta-baja", "city": "granada", "name": "Sala Planta Baja"},
   {"id": "teatro-alhambra", "city": "granada", "name": "Teatro Alhambra", "address": "C/ Molinos, 54"},
   {"id": "teatro-isabel-la-catolica", "city": "granada", "name": "Teatro Isabel la Católica", "address": "Acera del Casino, s/n"},
-  {"id": "ugr-varias-sedes", "city": "granada", "name": "Varias sedes (UGR)"},
-  {"id": "videoconferencia-zoom", "city": "granada", "name": "Videoconferencia (Zoom)"}
+  {"id": "ugr-varias-sedes", "city": "granada", "name": "Varias sedes (UGR)"}
 ]

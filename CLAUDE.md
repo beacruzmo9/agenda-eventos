@@ -80,6 +80,11 @@ Las exposiciones (eventos de varios días) llevan `start` y `end` con `all_day: 
 /src/layouts/Base.astro cabecera (punto + nombre, píldora de ciudad, idioma), aviso datos de ejemplo, pie
 /src/components/EventRow.astro   fila de evento (hora | título+lugar | tipo · precio)
 /src/components/CategoryChips.astro   chips "Todo" + tipos + "Solo gratis" (portada y calendario)
+/src/components/FavButton.astro   botón ♡ (eventos y lugares); `withText` = "Guardar lugar"
+/src/lib/favs.ts        favoritos en localStorage (clave `cev-favs`, ids con ciudad "granada/la-madraza"), botones ♡ de toda la web, enlace #fav=… para pasar a otro dispositivo
+/src/pages/[lang]/[city]/lugares/index.astro   lista de lugares (con planes / sin planes ahora) + buscador
+/src/pages/[lang]/[city]/lugares/[venue].astro   página de lugar: dirección, web oficial (si `url` en venues.json), "Ver en el mapa" (enlace a OpenStreetMap, sin mapa incrustado), próximos planes, "Ya pasó por aquí" (archivo, máx. 20), Guardar lugar
+/src/pages/[lang]/[city]/favoritos.astro   planes guardados, tus lugares, "Próximamente en tus lugares", "Pasar a otro dispositivo"
 /src/pages/[lang]/[city]/calendario.astro   calendario mensual (S5): cuadrícula lun–dom con puntos (máx. 3) por día con planes; al tocar un día se listan sus eventos y "También en curso" (varios días); enlace directo #AAAA-MM-DD; mismos chips de filtro; en escritorio el calendario queda fijo al bajar
 /src/pages/index.astro                 redirige según idioma del navegador → /es|en/granada/
 /src/pages/[lang]/index.astro          → ciudad por defecto (futuro selector de ciudad)
@@ -101,7 +106,8 @@ Las exposiciones (eventos de varios días) llevan `start` y `end` con `all_day: 
 - Astro 7 en la raíz del repo (no en /site). `npm run dev` / `npm run build`.
 - URL actual: https://beacruzmo9.github.io/agenda-eventos/ (`base: '/agenda-eventos'` en astro.config.mjs; quitarlo al pasar a dominio propio).
 - Filtros (S4): cuándo (hoy/finde/semana/todo), tipos (multiselección, chip "Todo"), "Solo gratis", búsqueda de texto.
-- Menú (S5): "Agenda · Calendario" arriba en escritorio y barra inferior fija en móvil (Base.astro, prop `nav`). Añadir ahí Artistas/Favoritos cuando existan; no mostrar secciones que no existen.
+- Menú (S5–S6): "Agenda · Calendario · Lugares · Favoritos" arriba en escritorio y barra inferior fija en móvil (Base.astro, prop `nav`). Añadir Artistas cuando exista; no mostrar secciones que no existen.
+- Sedes genéricas sin página ni favorito: `GENERIC_VENUES` en data.ts (ugr-varias-sedes, videoconferencia-zoom). Para dar web oficial a un lugar, añadir `"url"` a su línea de venues.json (se conserva aunque el conector lo vuelva a ver).
 - ⚠️ Lección (S5): los `<input>` ocultos de chips/segmentos deben estar dentro de un padre `position: relative`, si no ensanchan la página en móvil. Comprobar siempre `scrollWidth <= screen.width` en iPhone SE (320 px), iPhone 13 y Pixel 7.
 
 ## 3. Fuentes de datos — evaluación inicial
@@ -148,7 +154,7 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
 | R ⏳ | **Rediseño (S4)**: nuevo diseño minimalista suave + portada "Hoy / Este finde" + páginas de artista (seguir; ver "solo en Granada" o "toda su gira"). Maqueta aprobada → implementar en Astro | Web nueva antes de añadir fuentes |
 | 3 | Más fuentes públicas/APIs: UGR, Diputación/Junta, Ticketmaster (y Eventbrite por organizador) + deduplicación | Más cobertura |
 | 4 ✅ | Vista calendario | Calendario mensual (S5) |
-| 5 | Lugares (venues.yaml normalizado, página por lugar) + Favoritos de eventos y lugares | Sección "Mis favoritos" |
+| 5 ✅ | Lugares (página por lugar) + Favoritos de eventos y lugares | Secciones Lugares y Favoritos (S6) |
 | 6 | Formulario de envío (Tally/Google Forms) + moderación + integración en la Action | Organizadores pueden enviar eventos |
 | 7 | Páginas legales, página "Fuentes", SEO básico, accesibilidad, rendimiento | Lista para difundir |
 | 8 | Dominio propio (opcional), contacto con salas para iCal/permiso, mejoras | — |
@@ -203,6 +209,9 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
   - ✅ (S4) **Diseño nuevo publicado** (PR #4 fusionada y comprobada en la web real: sin errores, móvil y escritorio) (portada de ciudad, móvil y escritorio, claro y oscuro; probado con Playwright sin errores). Ticketmaster quitado de CONNECTORS.
   - Pendiente: que la propietaria revise la maqueta y diga qué cambiar; después, maqueta de escritorio y de calendario si hace falta, y luego implementar.
 - ✅ **Fase 4 hecha (S5, 2026-12-14)**: calendario mensual. Corregido además un desbordamiento horizontal en móvil que ya existía en la portada (chips) y el selector en pantallas de 320 px.
+- ✅ PR #6 (calendario) fusionada y comprobada en la web real.
+- ✅ **Fase 5 hecha (S6, 2026-12-14)**: páginas de lugar, lista de lugares, favoritos (♡ en cada plan y lugar) guardados en el navegador, enlace para pasarlos a otro dispositivo. UGR: "Videoconferencia (Zoom)" se descarta y "Sala Planta Baja" se une a "Planta Baja". Los lugares que vinieron de los datos de ejemplo de la Fase 1 (Teatro Alhambra, Sala El Tren…) se conservan: salen en "Sin planes ahora mismo" hasta que tengamos sus fuentes.
+- Pendiente para más adelante: añadir `url` (web oficial) a los lugares principales; los favoritos de eventos ya pasados no se muestran (se podrían enseñar desde el archivo).
 - **Siguiente paso (resto de Fase 3, después del rediseño)**: probar Ticketmaster con datos reales; webs de salas con iCal/RSS (Teatro Isabel la Católica, Auditorio/OCG, Centro Lorca, CajaGranada…: comprobar qué publican y sus condiciones); Junta (baja prioridad). Mostrar "también en: …" con el campo `also` (opcional). Si el Ayuntamiento responde, conector de granada.org.
 
 ## 9. Registro de sesiones
@@ -215,3 +224,4 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
 - S4 — 2026-12-14 — Resumen de pendientes; PR #3 fusionada. La propietaria pide solo fuentes de organizadores (Ticketmaster fuera) y replantear producto y diseño: maqueta móvil (portada + artista) en estilo minimalista suave.
 - S4b — 2026-12-14 — Maqueta de escritorio; decisiones sobre cuentas (más adelante) y "Pedir este artista"; nuevo diseño implementado en la portada de la ciudad.
 - S5 — 2026-12-14 — Fase 4: calendario mensual + menú Agenda/Calendario; arreglo de desbordamiento en móvil.
+- S6 — 2026-12-14 — Fase 5: lugares (lista + página de cada lugar con archivo) y favoritos en el navegador (♡, sección Favoritos, pasar a otro dispositivo).

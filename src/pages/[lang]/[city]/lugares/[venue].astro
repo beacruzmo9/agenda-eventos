@@ -1,0 +1,74 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import EventRow from '../../../../components/EventRow.astro';
+import FavButton from '../../../../components/FavButton.astro';
+import { CITIES, LANGS, SITE_NAME, url, type Lang } from '../../../../lib/config';
+import { getPastEvents, getUpcomingEvents, getVenues, GENERIC_VENUES, type Venue } from '../../../../lib/data';
+import { t, categoryName } from '../../../../lib/i18n';
+import { shortDate } from '../../../../lib/format';
+
+export function getStaticPaths() {
+  return LANGS.flatMap((lang) =>
+    CITIES.flatMap((city) =>
+      [...getVenues(city.id).values()]
+        .filter((v) => !GENERIC_VENUES.has(v.id))
+        .map((venue) => ({ params: { lang, city: city.id, venue: venue.id }, props: { lang, city, venue } })),
+    ),
+  );
+}
+
+const { lang, city, venue } = Astro.props as { lang: Lang; city: (typeof CITIES)[number]; venue: Venue };
+const s = t(lang);
+const tz = city.timezone;
+const upcoming = getUpcomingEvents(city.id).filter((e) => e.venue_id === venue.id);
+const past = getPastEvents(city.id).filter((e) => e.venue_id === venue.id).slice(0, 20);
+const mapHref = `https://www.openstreetmap.org/search?query=${encodeURIComponent(
+  [venue.name, venue.address, city.name].filter(Boolean).join(', '),
+)}`;
+const title = `${venue.name} · ${city.name} · ${SITE_NAME}`;
+const yearOf = (iso: string) => iso.slice(0, 4);
+const thisYear = new Date().getFullYear().toString();
+---
+<Base lang={lang} title={title} description={`${venue.name}: ${s.upcomingHere.toLowerCase()} · ${city.name}`} path={`${city.id}/lugares/${venue.id}/`} cityName={city.name} nav={{ city: city.id, active: 'places' }}>
+  <nav class="crumbs"><a href={url(`${lang}/${city.id}/lugares/`)}>← {s.allPlaces}</a></nav>
+  <div class="hero venue-hero">
+    <div>
+      <h1>{venue.name}</h1>
+      {venue.address && <p class="venue-address">{venue.address}</p>}
+      <p class="venue-links">
+        {venue.url && <a href={venue.url} target="_blank" rel="noopener">{s.officialWeb} ↗</a>}
+        <a href={mapHref} target="_blank" rel="noopener nofollow">{s.seeMap} ↗</a>
+      </p>
+    </div>
+    <FavButton kind="venues" id={`${city.id}/${venue.id}`} lang={lang} withText />
+  </div>
+
+  <section class="venue-section">
+    <div class="section-head">
+      <h2 class="section-title">{s.upcomingHere}</h2>
+      {upcoming.length > 0 && <span class="section-count">{s.results(upcoming.length)}</span>}
+    </div>
+    {upcoming.length > 0 ? (
+      <div class="card-list">
+        {upcoming.map((e) => <EventRow event={e} venue={venue} lang={lang} timezone={tz} showDate hideVenue />)}
+      </div>
+    ) : (
+      <div class="empty"><p>{s.noUpcomingHere}</p></div>
+    )}
+  </section>
+
+  {past.length > 0 && (
+    <section class="venue-section">
+      <h2 class="section-title">{s.pastHere}</h2>
+      <ul class="past-list">
+        {past.map((e) => (
+          <li>
+            <span class="past-date">{shortDate(e.start, lang, tz)}{yearOf(e.start) !== thisYear && ` ${yearOf(e.start)}`}</span>
+            <a href={e.url} target="_blank" rel="noopener nofollow">{e.title}</a>
+            <span class="past-cat">{categoryName(lang, e.category)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</Base>

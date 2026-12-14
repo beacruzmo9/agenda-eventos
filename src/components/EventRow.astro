@@ -2,7 +2,10 @@
 import type { EventItem, Venue } from '../lib/data';
 import type { Lang } from '../lib/config';
 import { t, categoryName } from '../lib/i18n';
-import { freeFlag, priceLabel, timeLabel } from '../lib/format';
+import { freeFlag, isMultiDay, priceLabel, shortDate, timeLabel } from '../lib/format';
+import { url } from '../lib/config';
+import { GENERIC_VENUES } from '../lib/data';
+import FavButton from './FavButton.astro';
 
 interface Props {
   event: EventItem;
@@ -11,14 +14,22 @@ interface Props {
   timezone: string;
   /** Día AAAA-MM-DD (lo usa el calendario) */
   day?: string;
+  /** Mostrar la fecha además de la hora (página de lugar, favoritos) */
+  showDate?: boolean;
+  /** No enlazar el lugar (en la propia página del lugar) */
+  hideVenue?: boolean;
 }
-const { event, venue, lang, timezone, day } = Astro.props;
+const { event, venue, lang, timezone, day, showDate = false, hideVenue = false } = Astro.props;
 const s = t(lang);
 const time = timeLabel(event, lang, timezone);
 const venueName = venue?.name ?? event.venue_id;
+const venueHref = GENERIC_VENUES.has(event.venue_id) ? null : url(`${lang}/${event.city}/lugares/${event.venue_id}/`);
+// Con fecha: los de varios días (exposiciones) muestran "hasta el / 16 ene."; el resto, "16 dic. / 19:00".
+const multi = showDate && isMultiDay(event, timezone);
+const date = !showDate ? null : multi ? s.until : shortDate(event.start, lang, timezone);
 ---
 <article
-  class="event"
+  class:list={['event', { 'with-date': showDate }]}
   data-filterable
   data-day={day}
   data-category={event.category}
@@ -26,16 +37,22 @@ const venueName = venue?.name ?? event.venue_id;
   data-start={event.start}
   data-end={event.end ?? event.start}
   data-search={`${event.title} ${venueName}`.toLowerCase()}
+  data-event-id={`${event.city}/${event.id}`}
+  data-venue-id={`${event.city}/${event.venue_id}`}
 >
   <div class="event-time">
-    {time ? <time datetime={event.start}>{time}</time> : <span class="allday">{s.allDay}</span>}
+    {date && <span class="event-date">{date}</span>}
+    {multi ? <time datetime={event.end!}>{shortDate(event.end!, lang, timezone)}</time>
+      : time ? <time datetime={event.start}>{time}</time>
+      : <span class="allday">{s.allDay}</span>}
   </div>
   <div class="event-body">
     <h3 class="event-title"><a href={event.url} target="_blank" rel="noopener nofollow">{event.title}</a></h3>
-    <p class="event-venue">{venueName}</p>
+    {!hideVenue && <p class="event-venue">{venueHref ? <a href={venueHref}>{venueName}</a> : venueName}</p>}
   </div>
   <p class="event-tags">
     <span class="tag">{categoryName(lang, event.category)}</span>
     <span class:list={['tag price', { unknown: event.price.free == null }]}>{priceLabel(event, lang)}</span>
   </p>
+  <div class="event-fav"><FavButton kind="events" id={`${event.city}/${event.id}`} lang={lang} name={event.title} /></div>
 </article>

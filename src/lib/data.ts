@@ -33,6 +33,10 @@ export interface Venue {
 // Los datos se generan en data/<ciudad>/ (en Fase 2 los escribirán los conectores).
 const eventFiles = import.meta.glob<EventItem[]>('../../data/*/events.json', { eager: true, import: 'default' });
 const venueFiles = import.meta.glob<Venue[]>('../../data/*/venues.json', { eager: true, import: 'default' });
+const archiveFiles = import.meta.glob<EventItem[]>('../../data/*/archive/*.json', { eager: true, import: 'default' });
+
+/** Sedes genéricas ("Varias sedes") que no son un lugar concreto: sin página propia ni favorito. */
+export const GENERIC_VENUES = new Set(['ugr-varias-sedes', 'videoconferencia-zoom']);
 
 export function getVenues(city: CityId): Map<string, Venue> {
   const list = venueFiles[`../../data/${city}/venues.json`] ?? [];
@@ -45,6 +49,22 @@ export function getUpcomingEvents(city: CityId, now = new Date()): EventItem[] {
   return list
     .filter((e) => new Date(e.end ?? e.start) >= startOfDay(now))
     .sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** Eventos ya pasados (archivo mensual), del más reciente al más antiguo. */
+export function getPastEvents(city: CityId, now = new Date()): EventItem[] {
+  const prefix = `../../data/${city}/archive/`;
+  const seen = new Set<string>();
+  const out: EventItem[] = [];
+  for (const [path, list] of Object.entries(archiveFiles)) {
+    if (!path.startsWith(prefix)) continue;
+    for (const e of list) {
+      if (seen.has(e.id) || new Date(e.end ?? e.start) >= startOfDay(now)) continue;
+      seen.add(e.id);
+      out.push(e);
+    }
+  }
+  return out.sort((a, b) => b.start.localeCompare(a.start));
 }
 
 function startOfDay(d: Date) {
