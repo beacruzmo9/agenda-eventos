@@ -158,6 +158,8 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
 - (S2) Los datos generados se guardan en el repo (commit automático del bot) → historial y "último dato bueno" aunque una fuente falle. Si un conector devuelve <30 % de los eventos que tenía, se considera fallo y se conserva lo anterior.
 - (S3) Cambio de nombre: Agendalia → **Ciudad en vivo** (web, bot `CiudadEnVivoBot`, commits del bot `ciudadenvivo-bot`, README, email al Ayuntamiento). Dominio previsto: ciudadenvivo.es.
 - (S4) **Solo fuentes oficiales = organizadores** (Ayuntamiento, UGR, teatros, salas, webs oficiales de artistas). Ticketmaster y demás ticketeras quedan FUERA por ahora (el conector existe pero se saltará siempre: no crear la clave). La propietaria avisará si falta información.
+- (S4) **Cuentas de usuario: más adelante.** Por ahora preferencias (ciudad por defecto, favoritos, artistas seguidos y su modo "solo mi ciudad"/"toda la gira") en `localStorage` del navegador. Prever: enlace para pasar favoritos a otro dispositivo, e importarlos a la cuenta cuando existan cuentas.
+- (S4) **"Pedir este artista"**: si un artista no está, el usuario lo pide (formulario anónimo, solo el nombre del artista → sin datos personales); la propietaria revisa la lista y en una sesión con Claude se añade la web oficial del artista; desde entonces lo ve todo el mundo.
 - (S4) **Antes de más fuentes, se replantea el producto y el diseño** (ver "Rediseño" en sección 8).
 - (S2) La UGR publica muchos seminarios de investigación: se filtran por título para no ahogar la agenda cultural. Revisar el criterio si la propietaria lo pide.
 
