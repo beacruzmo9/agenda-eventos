@@ -1,9 +1,10 @@
 ---
 import Base from '../../../layouts/Base.astro';
 import EventRow from '../../../components/EventRow.astro';
+import CategoryChips from '../../../components/CategoryChips.astro';
 import { CITIES, CATEGORIES, LANGS, SITE_NAME, type Lang } from '../../../lib/config';
 import { getUpcomingEvents, getVenues, type EventItem } from '../../../lib/data';
-import { t, categoryName, locales } from '../../../lib/i18n';
+import { t, locales } from '../../../lib/i18n';
 import { dayKey, dayLabel, freeFlag, isMultiDay, priceLabel, shortDate, timeLabel, weekday } from '../../../lib/format';
 
 export function getStaticPaths() {
@@ -42,7 +43,7 @@ const filterData = (e: EventItem) => ({
   'data-search': `${e.title} ${venueName(e)}`.toLowerCase(),
 });
 ---
-<Base lang={lang} title={title} description={`${s.tagline}: ${city.name}`} path={`${city.id}/`} cityName={city.name}>
+<Base lang={lang} title={title} description={`${s.tagline}: ${city.name}`} path={`${city.id}/`} cityName={city.name} nav={{ city: city.id, active: 'agenda' }}>
   <form id="filters" onsubmit="return false">
     <div class="hero">
       <div>
@@ -58,14 +59,7 @@ const filterData = (e: EventItem) => ({
     </div>
 
     <div class="toolbar">
-      <fieldset class="chips">
-        <legend class="sr-only">{s.categories}</legend>
-        <label class="chip"><input type="checkbox" name="allcats" checked /><span>{s.allCategories}</span></label>
-        {usedCategories.map((c) => (
-          <label class="chip"><input type="checkbox" name="cat" value={c} /><span>{categoryName(lang, c)}</span></label>
-        ))}
-        <label class="chip free"><input type="checkbox" name="free" /><span>{s.onlyFree}</span></label>
-      </fieldset>
+      <CategoryChips lang={lang} categories={usedCategories} />
       <div class="search">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
         <label for="q" class="sr-only">{s.search}</label>

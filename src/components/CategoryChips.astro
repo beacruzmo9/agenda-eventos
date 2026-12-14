@@ -1,0 +1,15 @@
+---
+import type { Category, Lang } from '../lib/config';
+import { t, categoryName } from '../lib/i18n';
+interface Props { lang: Lang; categories: readonly Category[] }
+const { lang, categories } = Astro.props;
+const s = t(lang);
+---
+<fieldset class="chips">
+  <legend class="sr-only">{s.categories}</legend>
+  <label class="chip"><input type="checkbox" name="allcats" checked /><span>{s.allCategories}</span></label>
+  {categories.map((c) => (
+    <label class="chip"><input type="checkbox" name="cat" value={c} /><span>{categoryName(lang, c)}</span></label>
+  ))}
+  <label class="chip free"><input type="checkbox" name="free" /><span>{s.onlyFree}</span></label>
+</fieldset>

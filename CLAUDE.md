@@ -79,6 +79,8 @@ Las exposiciones (eventos de varios días) llevan `start` y `end` con `all_day: 
 /src/lib/format.ts      fechas, precio, hora, "varios días" (helpers compartidos)
 /src/layouts/Base.astro cabecera (punto + nombre, píldora de ciudad, idioma), aviso datos de ejemplo, pie
 /src/components/EventRow.astro   fila de evento (hora | título+lugar | tipo · precio)
+/src/components/CategoryChips.astro   chips "Todo" + tipos + "Solo gratis" (portada y calendario)
+/src/pages/[lang]/[city]/calendario.astro   calendario mensual (S5): cuadrícula lun–dom con puntos (máx. 3) por día con planes; al tocar un día se listan sus eventos y "También en curso" (varios días); enlace directo #AAAA-MM-DD; mismos chips de filtro; en escritorio el calendario queda fijo al bajar
 /src/pages/index.astro                 redirige según idioma del navegador → /es|en/granada/
 /src/pages/[lang]/index.astro          → ciudad por defecto (futuro selector de ciudad)
 /src/pages/[lang]/[city]/index.astro   portada de la ciudad (diseño S4): "Qué pasa hoy", selector Hoy/Finde/Semana/Todo, chips de tipo + Solo gratis, búsqueda, lista por días; lateral "Este finde" (solo en Hoy) y "En curso" (eventos de varios días). Si hoy no queda nada, enseña los 2 próximos días. JS inline.
@@ -98,7 +100,9 @@ Las exposiciones (eventos de varios días) llevan `start` y `end` con `all_day: 
 ```
 - Astro 7 en la raíz del repo (no en /site). `npm run dev` / `npm run build`.
 - URL actual: https://beacruzmo9.github.io/agenda-eventos/ (`base: '/agenda-eventos'` en astro.config.mjs; quitarlo al pasar a dominio propio).
-- Filtros (S4): cuándo (hoy/finde/semana/todo), tipos (multiselección, chip "Todo"), "Solo gratis", búsqueda de texto. Aún no hay calendario, artistas ni favoritos: no se muestran botones de secciones que no existen.
+- Filtros (S4): cuándo (hoy/finde/semana/todo), tipos (multiselección, chip "Todo"), "Solo gratis", búsqueda de texto.
+- Menú (S5): "Agenda · Calendario" arriba en escritorio y barra inferior fija en móvil (Base.astro, prop `nav`). Añadir ahí Artistas/Favoritos cuando existan; no mostrar secciones que no existen.
+- ⚠️ Lección (S5): los `<input>` ocultos de chips/segmentos deben estar dentro de un padre `position: relative`, si no ensanchan la página en móvil. Comprobar siempre `scrollWidth <= screen.width` en iPhone SE (320 px), iPhone 13 y Pixel 7.
 
 ## 3. Fuentes de datos — evaluación inicial
 
@@ -143,7 +147,7 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
 | 2 ✅ | Primer conector real (UGR; Ayuntamiento bloqueado) + GitHub Action diaria que actualiza y despliega | Web con datos reales que se actualiza sola |
 | R ⏳ | **Rediseño (S4)**: nuevo diseño minimalista suave + portada "Hoy / Este finde" + páginas de artista (seguir; ver "solo en Granada" o "toda su gira"). Maqueta aprobada → implementar en Astro | Web nueva antes de añadir fuentes |
 | 3 | Más fuentes públicas/APIs: UGR, Diputación/Junta, Ticketmaster (y Eventbrite por organizador) + deduplicación | Más cobertura |
-| 4 | Vista calendario | Calendario mensual/semanal |
+| 4 ✅ | Vista calendario | Calendario mensual (S5) |
 | 5 | Lugares (venues.yaml normalizado, página por lugar) + Favoritos de eventos y lugares | Sección "Mis favoritos" |
 | 6 | Formulario de envío (Tally/Google Forms) + moderación + integración en la Action | Organizadores pueden enviar eventos |
 | 7 | Páginas legales, página "Fuentes", SEO básico, accesibilidad, rendimiento | Lista para difundir |
@@ -198,6 +202,7 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
   - **Ideas nuevas de la propietaria (S4), por decidir:** (1) **cuentas de usuario**; (2) seguir artistas independientemente de la agenda de la ciudad; (3) **registro de artistas bajo demanda**: si alguien pide un artista (p. ej. Luz Casal), queda dado de alta para todos; (4) **toda España**: ciudad por defecto elegida por el usuario + buscar otras ciudades. Implicaciones explicadas en el chat de S4 (cuentas → servicio externo tipo Supabase + RGPD; artistas → la web oficial de cada uno es distinta, no hay lector universal; España → el problema son las fuentes de cada ciudad, no la web).
   - ✅ (S4) **Diseño nuevo publicado** (PR #4 fusionada y comprobada en la web real: sin errores, móvil y escritorio) (portada de ciudad, móvil y escritorio, claro y oscuro; probado con Playwright sin errores). Ticketmaster quitado de CONNECTORS.
   - Pendiente: que la propietaria revise la maqueta y diga qué cambiar; después, maqueta de escritorio y de calendario si hace falta, y luego implementar.
+- ✅ **Fase 4 hecha (S5, 2026-12-14)**: calendario mensual. Corregido además un desbordamiento horizontal en móvil que ya existía en la portada (chips) y el selector en pantallas de 320 px.
 - **Siguiente paso (resto de Fase 3, después del rediseño)**: probar Ticketmaster con datos reales; webs de salas con iCal/RSS (Teatro Isabel la Católica, Auditorio/OCG, Centro Lorca, CajaGranada…: comprobar qué publican y sus condiciones); Junta (baja prioridad). Mostrar "también en: …" con el campo `also` (opcional). Si el Ayuntamiento responde, conector de granada.org.
 
 ## 9. Registro de sesiones
@@ -209,3 +214,4 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
 - S3 — 2026-11-24 — Fase 3 (1.ª parte): conector Ticketmaster (pendiente de clave), deduplicación entre fuentes, Diputación descartada por ahora.
 - S4 — 2026-12-14 — Resumen de pendientes; PR #3 fusionada. La propietaria pide solo fuentes de organizadores (Ticketmaster fuera) y replantear producto y diseño: maqueta móvil (portada + artista) en estilo minimalista suave.
 - S4b — 2026-12-14 — Maqueta de escritorio; decisiones sobre cuentas (más adelante) y "Pedir este artista"; nuevo diseño implementado en la portada de la ciudad.
+- S5 — 2026-12-14 — Fase 4: calendario mensual + menú Agenda/Calendario; arreglo de desbordamiento en móvil.

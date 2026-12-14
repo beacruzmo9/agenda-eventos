@@ -11,9 +11,19 @@ interface Props {
   path: string;
   /** Nombre de la ciudad para el selector de la cabecera */
   cityName?: string;
+  /** Menú de secciones de la ciudad (portada / calendario) */
+  nav?: { city: string; active: 'agenda' | 'calendar' };
 }
-const { lang, title, description, path, cityName } = Astro.props;
+const { lang, title, description, path, cityName, nav } = Astro.props;
 const s = t(lang);
+const navItems = nav
+  ? [
+      { id: 'agenda', label: s.navAgenda, href: url(`${lang}/${nav.city}/`),
+        icon: 'M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z' },
+      { id: 'calendar', label: s.navCalendar, href: url(`${lang}/${nav.city}/calendario/`),
+        icon: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M9 3v4M15 3v4' },
+    ]
+  : [];
 ---
 <!doctype html>
 <html lang={lang}>
@@ -39,6 +49,11 @@ const s = t(lang);
             <span class="sr-only">{s.city}: </span>{cityName}
           </span>
         )}
+        {navItems.length > 0 && (
+          <nav class="top-nav" aria-label={s.navMain}>
+            {navItems.map((i) => <a href={i.href} aria-current={i.id === nav!.active ? 'page' : undefined}>{i.label}</a>)}
+          </nav>
+        )}
         <nav class="lang-switch" aria-label={s.language}>
           {LANGS.map((l) => (
             <a href={url(`${l}/${path}`)} aria-current={l === lang ? 'true' : undefined} lang={l}>{l.toUpperCase()}</a>
@@ -50,7 +65,17 @@ const s = t(lang);
     <main class="wrap">
       <slot />
     </main>
-    <footer class="site-footer">
+    {navItems.length > 0 && (
+      <nav class="bottom-nav" aria-label={s.navMain}>
+        {navItems.map((i) => (
+          <a href={i.href} aria-current={i.id === nav!.active ? 'page' : undefined}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={i.icon}></path></svg>
+            {i.label}
+          </a>
+        ))}
+      </nav>
+    )}
+    <footer class:list={['site-footer', { 'has-bottom-nav': navItems.length > 0 }]}>
       <div class="wrap footer-row">
         <p>{SITE_NAME}{cityName && ` · ${cityName}`}</p>
         <p>{s.footerData}</p>
