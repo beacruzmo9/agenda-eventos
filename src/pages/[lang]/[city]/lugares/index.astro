@@ -1,0 +1,83 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import FavButton from '../../../../components/FavButton.astro';
+import { CITIES, LANGS, SITE_NAME, url, type Lang } from '../../../../lib/config';
+import { getUpcomingEvents, getVenues, GENERIC_VENUES } from '../../../../lib/data';
+import { t, locales } from '../../../../lib/i18n';
+
+export function getStaticPaths() {
+  return LANGS.flatMap((lang) => CITIES.map((city) => ({ params: { lang, city: city.id }, props: { lang, city } })));
+}
+
+const { lang, city } = Astro.props as { lang: Lang; city: (typeof CITIES)[number] };
+const s = t(lang);
+const events = getUpcomingEvents(city.id);
+const count = new Map<string, number>();
+for (const e of events) count.set(e.venue_id, (count.get(e.venue_id) ?? 0) + 1);
+
+const collator = new Intl.Collator(locales[lang]);
+const all = [...getVenues(city.id).values()]
+  .filter((v) => !GENERIC_VENUES.has(v.id))
+  .sort((a, b) => (count.get(b.id) ?? 0) - (count.get(a.id) ?? 0) || collator.compare(a.name, b.name));
+const groups = [
+  { id: 'with', title: s.placesWithPlans, list: all.filter((v) => count.has(v.id)) },
+  { id: 'without', title: s.placesWithout, list: all.filter((v) => !count.has(v.id)).sort((a, b) => collator.compare(a.name, b.name)) },
+].filter((g) => g.list.length > 0);
+const norm = (x: string) => x.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const title = `${s.placesTitle(city.name)} · ${SITE_NAME}`;
+---
+<Base lang={lang} title={title} description={s.placesSub} path={`${city.id}/lugares/`} cityName={city.name} nav={{ city: city.id, active: 'places' }}>
+  <div class="hero">
+    <div>
+      <h1>{s.placesTitle(city.name)}</h1>
+      <p class="hero-sub">{s.placesSub}</p>
+    </div>
+  </div>
+  <div class="toolbar">
+    <label class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <span class="sr-only">{s.placesSearch}</span>
+      <input id="place-q" type="search" placeholder={s.placesSearch} autocomplete="off" />
+    </label>
+  </div>
+
+  <div class="places">
+    {groups.map((g) => (
+      <section class="place-group" data-group={g.id}>
+        <h2 class="label">{g.title}</h2>
+        <ul class="place-list">
+          {g.list.map((v) => (
+            <li class="place" data-search={norm(`${v.name} ${v.address ?? ''}`)}>
+              <a class="place-link" href={url(`${lang}/${city.id}/lugares/${v.id}/`)}>
+                <span class="place-name">{v.name}</span>
+                {v.address && <span class="place-meta">{v.address}</span>}
+                {count.has(v.id) && <span class="place-count">{s.results(count.get(v.id)!)}</span>}
+              </a>
+              <FavButton kind="venues" id={`${city.id}/${v.id}`} lang={lang} name={v.name} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+    <div class="empty" id="place-empty" hidden><p>{s.placesNone}</p></div>
+  </div>
+
+  <script>
+    const q = document.querySelector<HTMLInputElement>('#place-q')!;
+    const norm = (x: string) => x.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+    q.addEventListener('input', () => {
+      const term = norm(q.value);
+      let any = false;
+      for (const g of document.querySelectorAll<HTMLElement>('.place-group')) {
+        let shown = 0;
+        for (const li of g.querySelectorAll<HTMLElement>('.place')) {
+          li.hidden = !!term && !li.dataset.search!.includes(term);
+          if (!li.hidden) shown++;
+        }
+        g.hidden = shown === 0;
+        any ||= shown > 0;
+      }
+      document.querySelector<HTMLElement>('#place-empty')!.hidden = any;
+    });
+  </script>
+</Base>

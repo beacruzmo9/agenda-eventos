@@ -1,0 +1,151 @@
+---
+import Base from '../../../layouts/Base.astro';
+import EventRow from '../../../components/EventRow.astro';
+import FavButton from '../../../components/FavButton.astro';
+import { CITIES, LANGS, SITE_NAME, url, type Lang } from '../../../lib/config';
+import { getUpcomingEvents, getVenues, GENERIC_VENUES } from '../../../lib/data';
+import { t, locales } from '../../../lib/i18n';
+
+export function getStaticPaths() {
+  return LANGS.flatMap((lang) => CITIES.map((city) => ({ params: { lang, city: city.id }, props: { lang, city } })));
+}
+
+const { lang, city } = Astro.props as { lang: Lang; city: (typeof CITIES)[number] };
+const s = t(lang);
+const tz = city.timezone;
+const events = getUpcomingEvents(city.id);
+const venues = getVenues(city.id);
+const count = new Map<string, number>();
+for (const e of events) count.set(e.venue_id, (count.get(e.venue_id) ?? 0) + 1);
+const collator = new Intl.Collator(locales[lang]);
+const venueList = [...venues.values()].filter((v) => !GENERIC_VENUES.has(v.id)).sort((a, b) => collator.compare(a.name, b.name));
+const title = `${s.favTitle} · ${SITE_NAME}`;
+---
+<Base lang={lang} title={title} description={s.favSub} path={`${city.id}/favoritos/`} cityName={city.name} nav={{ city: city.id, active: 'favorites' }}>
+  <div class="hero">
+    <div>
+      <h1>{s.favTitle}</h1>
+      <p class="hero-sub">{s.favSub}</p>
+    </div>
+  </div>
+
+  <div id="fav-root" data-copied={s.favCopied} data-imported={s.favImported} data-import-label={JSON.stringify([s.favImport(1), s.favImport(2)])}>
+    <div class="notice" id="fav-import" hidden>
+      <button type="button" class="fav-btn with-text" id="fav-import-btn"></button>
+    </div>
+
+    <div class="empty" id="fav-empty" hidden>
+      <p>{s.favEmpty}</p>
+      <p class="empty-actions">
+        <a href={url(`${lang}/${city.id}/`)}>{s.browseAgenda}</a>
+        <a href={url(`${lang}/${city.id}/lugares/`)}>{s.browsePlaces}</a>
+      </p>
+    </div>
+
+    <div class="fav-sections" id="fav-sections" hidden>
+      <section class="venue-section">
+        <h2 class="section-title">{s.favEvents}</h2>
+        <div class="card-list" id="fav-events">
+          {events.map((e) => <EventRow event={e} venue={venues.get(e.venue_id)} lang={lang} timezone={tz} showDate />)}
+        </div>
+        <p class="muted-note" id="fav-events-empty" hidden>{s.favEventsEmpty}</p>
+      </section>
+
+      <section class="venue-section">
+        <h2 class="section-title">{s.favVenues}</h2>
+        <ul class="place-list" id="fav-venues">
+          {venueList.map((v) => (
+            <li class="place" data-venue-id={`${city.id}/${v.id}`}>
+              <a class="place-link" href={url(`${lang}/${city.id}/lugares/${v.id}/`)}>
+                <span class="place-name">{v.name}</span>
+                {v.address && <span class="place-meta">{v.address}</span>}
+                {count.has(v.id) && <span class="place-count">{s.results(count.get(v.id)!)}</span>}
+              </a>
+              <FavButton kind="venues" id={`${city.id}/${v.id}`} lang={lang} name={v.name} />
+            </li>
+          ))}
+        </ul>
+        <p class="muted-note" id="fav-venues-empty" hidden>{s.favVenuesEmpty} <a href={url(`${lang}/${city.id}/lugares/`)}>{s.browsePlaces}</a></p>
+      </section>
+
+      <section class="venue-section" id="from-venues-section" hidden>
+        <h2 class="section-title">{s.favFromVenues}</h2>
+        <div class="card-list" id="from-venues">
+          {events.map((e) => <EventRow event={e} venue={venues.get(e.venue_id)} lang={lang} timezone={tz} showDate />)}
+        </div>
+      </section>
+
+      <section class="share-box">
+        <button type="button" class="link-btn" id="fav-share">{s.favShare}</button>
+        <p class="muted-note">{s.favShareHint}</p>
+        <input type="text" id="fav-share-url" readonly hidden aria-label={s.favShare} />
+      </section>
+    </div>
+  </div>
+
+  <script>
+    import { decodeFavs, encodeFavs, getFavs, mergeFavs, onFavsChange } from '../../../lib/favs';
+
+    const root = document.querySelector<HTMLElement>('#fav-root')!;
+    const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+    const $$ = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
+
+    function render() {
+      const f = getFavs();
+      const ev = new Set(f.events);
+      const vn = new Set(f.venues);
+      let nEv = 0, nVn = 0, nFrom = 0;
+      for (const r of $$('#fav-events .event')) { r.hidden = !ev.has(r.dataset.eventId!); if (!r.hidden) nEv++; }
+      for (const li of $$('#fav-venues .place')) { li.hidden = !vn.has(li.dataset.venueId!); if (!li.hidden) nVn++; }
+      for (const r of $$('#from-venues .event')) {
+        r.hidden = !vn.has(r.dataset.venueId!) || ev.has(r.dataset.eventId!);
+        if (!r.hidden) nFrom++;
+      }
+      const nothing = f.events.length + f.venues.length === 0;
+      $('#fav-empty').hidden = !nothing;
+      $('#fav-sections').hidden = nothing;
+      $('#fav-events').hidden = nEv === 0;
+      $('#fav-events-empty').hidden = nEv > 0;
+      $('#fav-venues').hidden = nVn === 0;
+      $('#fav-venues-empty').hidden = nVn > 0;
+      $('#from-venues-section').hidden = nFrom === 0;
+    }
+
+    // Favoritos traídos de otro dispositivo: #fav=...
+    const m = location.hash.match(/^#fav=(.+)$/);
+    if (m) {
+      const incoming = decodeFavs(m[1]);
+      const cur = getFavs();
+      const fresh = incoming.events.filter((x) => !cur.events.includes(x)).length
+        + incoming.venues.filter((x) => !cur.venues.includes(x)).length;
+      if (fresh > 0) {
+        const [one, many] = JSON.parse(root.dataset.importLabel!) as string[];
+        const btn = $('#fav-import-btn');
+        btn.textContent = fresh === 1 ? one : many.replace('2', String(fresh));
+        $('#fav-import').hidden = false;
+        btn.addEventListener('click', () => {
+          mergeFavs(incoming);
+          btn.textContent = root.dataset.imported!;
+          btn.disabled = true;
+          history.replaceState(null, '', location.pathname);
+        }, { once: true });
+      }
+    }
+
+    $('#fav-share').addEventListener('click', async () => {
+      const link = `${location.origin}${location.pathname}#fav=${encodeFavs(getFavs())}`;
+      const box = $<HTMLInputElement>('#fav-share-url');
+      try {
+        if (navigator.share) { await navigator.share({ url: link, title: document.title }); return; }
+        await navigator.clipboard.writeText(link);
+        $('#fav-share').textContent = root.dataset.copied!;
+      } catch (err) {
+        if ((err as DOMException)?.name === 'AbortError') return; // el usuario cerró el menú de compartir
+        box.value = link; box.hidden = false; box.select();
+      }
+    });
+
+    onFavsChange(render);
+    render();
+  </script>
+</Base>

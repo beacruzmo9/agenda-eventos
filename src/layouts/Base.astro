@@ -12,7 +12,7 @@ interface Props {
   /** Nombre de la ciudad para el selector de la cabecera */
   cityName?: string;
   /** Menú de secciones de la ciudad (portada / calendario) */
-  nav?: { city: string; active: 'agenda' | 'calendar' };
+  nav?: { city: string; active: 'agenda' | 'calendar' | 'places' | 'favorites' | null };
 }
 const { lang, title, description, path, cityName, nav } = Astro.props;
 const s = t(lang);
@@ -22,6 +22,10 @@ const navItems = nav
         icon: 'M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z' },
       { id: 'calendar', label: s.navCalendar, href: url(`${lang}/${nav.city}/calendario/`),
         icon: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M9 3v4M15 3v4' },
+      { id: 'places', label: s.navPlaces, href: url(`${lang}/${nav.city}/lugares/`),
+        icon: 'M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' },
+      { id: 'favorites', label: s.navFavorites, href: url(`${lang}/${nav.city}/favoritos/`),
+        icon: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
     ]
   : [];
 ---
@@ -81,5 +85,9 @@ const navItems = nav
         <p>{s.footerData}</p>
       </div>
     </footer>
+    <script>
+      import { initFavButtons } from '../lib/favs';
+      initFavButtons();
+    </script>
   </body>
 </html>
