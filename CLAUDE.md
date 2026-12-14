@@ -76,12 +76,13 @@ Las exposiciones (eventos de varios días) llevan `start` y `end` con `all_day: 
 /src/lib/config.ts      nombre web, idiomas, ciudades, categorías, SAMPLE_DATA, url()
 /src/lib/i18n.ts        textos ES/EN y nombres de categorías
 /src/lib/data.ts        tipos EventItem/Venue y lectura de data/<ciudad>/*.json
-/src/layouts/Base.astro cabecera (logo, selector idioma), aviso datos de ejemplo, pie
-/src/components/EventCard.astro
+/src/lib/format.ts      fechas, precio, hora, "varios días" (helpers compartidos)
+/src/layouts/Base.astro cabecera (punto + nombre, píldora de ciudad, idioma), aviso datos de ejemplo, pie
+/src/components/EventRow.astro   fila de evento (hora | título+lugar | tipo · precio)
 /src/pages/index.astro                 redirige según idioma del navegador → /es|en/granada/
 /src/pages/[lang]/index.astro          → ciudad por defecto (futuro selector de ciudad)
-/src/pages/[lang]/[city]/index.astro   listado agrupado por día + filtros (JS inline)
-/src/styles/global.css  estilos, modo oscuro automático
+/src/pages/[lang]/[city]/index.astro   portada de la ciudad (diseño S4): "Qué pasa hoy", selector Hoy/Finde/Semana/Todo, chips de tipo + Solo gratis, búsqueda, lista por días; lateral "Este finde" (solo en Hoy) y "En curso" (eventos de varios días). Si hoy no queda nada, enseña los 2 próximos días. JS inline.
+/src/styles/global.css  estilos "minimalista suave" (variables de color arriba), modo oscuro automático, letra Inter autoalojada (@fontsource-variable/inter, sin Google Fonts)
 /data/<ciudad>/events.json      eventos próximos (GENERADO por scrapers/run.py, no editar a mano)
 /data/<ciudad>/venues.json      lugares (los de los conectores se añaden solos; los manuales se conservan)
 /data/<ciudad>/sources/<fuente>.json   último resultado bueno de cada conector
@@ -97,7 +98,7 @@ Las exposiciones (eventos de varios días) llevan `start` y `end` con `all_day: 
 ```
 - Astro 7 en la raíz del repo (no en /site). `npm run dev` / `npm run build`.
 - URL actual: https://beacruzmo9.github.io/agenda-eventos/ (`base: '/agenda-eventos'` en astro.config.mjs; quitarlo al pasar a dominio propio).
-- Filtros: búsqueda de texto, cuándo (todo/hoy/finde/7 días/30 días), gratis/de pago, tipos (multiselección). Exposiciones en curso aparecen en el grupo "En curso".
+- Filtros (S4): cuándo (hoy/finde/semana/todo), tipos (multiselección, chip "Todo"), "Solo gratis", búsqueda de texto. Aún no hay calendario, artistas ni favoritos: no se muestran botones de secciones que no existen.
 
 ## 3. Fuentes de datos — evaluación inicial
 
@@ -195,6 +196,7 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
   - ⚠️ "Toda su gira" exige fechas de otras ciudades: con fuentes solo de organizadores, la vía realista son las **webs oficiales de los artistas** (caso a caso). Hay que hablarlo con la propietaria antes de implementarlo.
   - (S4) Maqueta de **escritorio** añadida (cabecera con selector de ciudad + buscador + menú; lista "Esta tarde" a la izquierda, "Este finde" y exposiciones a la derecha; bloque de artistas abajo). La propietaria aprueba la dirección: "luego iremos mejorando todo".
   - **Ideas nuevas de la propietaria (S4), por decidir:** (1) **cuentas de usuario**; (2) seguir artistas independientemente de la agenda de la ciudad; (3) **registro de artistas bajo demanda**: si alguien pide un artista (p. ej. Luz Casal), queda dado de alta para todos; (4) **toda España**: ciudad por defecto elegida por el usuario + buscar otras ciudades. Implicaciones explicadas en el chat de S4 (cuentas → servicio externo tipo Supabase + RGPD; artistas → la web oficial de cada uno es distinta, no hay lector universal; España → el problema son las fuentes de cada ciudad, no la web).
+  - ✅ (S4) **Diseño nuevo montado en la web** (portada de ciudad, móvil y escritorio, claro y oscuro; probado con Playwright sin errores). Ticketmaster quitado de CONNECTORS.
   - Pendiente: que la propietaria revise la maqueta y diga qué cambiar; después, maqueta de escritorio y de calendario si hace falta, y luego implementar.
 - **Siguiente paso (resto de Fase 3, después del rediseño)**: probar Ticketmaster con datos reales; webs de salas con iCal/RSS (Teatro Isabel la Católica, Auditorio/OCG, Centro Lorca, CajaGranada…: comprobar qué publican y sus condiciones); Junta (baja prioridad). Mostrar "también en: …" con el campo `also` (opcional). Si el Ayuntamiento responde, conector de granada.org.
 
@@ -206,3 +208,4 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
 - S3a — 2026-11-24 — Cambio de nombre a **Ciudad en vivo** (dominio previsto ciudadenvivo.es). Título de página: "Granada · lema · Ciudad en vivo".
 - S3 — 2026-11-24 — Fase 3 (1.ª parte): conector Ticketmaster (pendiente de clave), deduplicación entre fuentes, Diputación descartada por ahora.
 - S4 — 2026-12-14 — Resumen de pendientes; PR #3 fusionada. La propietaria pide solo fuentes de organizadores (Ticketmaster fuera) y replantear producto y diseño: maqueta móvil (portada + artista) en estilo minimalista suave.
+- S4b — 2026-12-14 — Maqueta de escritorio; decisiones sobre cuentas (más adelante) y "Pedir este artista"; nuevo diseño implementado en la portada de la ciudad.

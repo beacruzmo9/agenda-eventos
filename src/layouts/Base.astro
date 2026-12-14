@@ -9,8 +9,10 @@ interface Props {
   description?: string;
   /** Ruta de esta página sin el prefijo de idioma, p. ej. "granada/" */
   path: string;
+  /** Nombre de la ciudad para el selector de la cabecera */
+  cityName?: string;
 }
-const { lang, title, description, path } = Astro.props;
+const { lang, title, description, path, cityName } = Astro.props;
 const s = t(lang);
 ---
 <!doctype html>
@@ -22,15 +24,21 @@ const s = t(lang);
     {description && <meta name="description" content={description} />}
     <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
     {LANGS.map((l) => <link rel="alternate" hreflang={l} href={url(`${l}/${path}`)} />)}
-    <meta name="theme-color" content="#b3263e" />
+    <meta name="theme-color" content="#f7f5f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161514" media="(prefers-color-scheme: dark)" />
   </head>
   <body>
     <header class="site-header">
       <div class="wrap header-row">
         <a class="brand" href={url(`${lang}/${path}`)}>
-          <img src={url('favicon.svg')} alt="" width="28" height="28" />
+          <span class="brand-dot" aria-hidden="true"></span>
           <span>{SITE_NAME}</span>
         </a>
+        {cityName && (
+          <span class="city-pill" title={s.cityHint}>
+            <span class="sr-only">{s.city}: </span>{cityName}
+          </span>
+        )}
         <nav class="lang-switch" aria-label={s.language}>
           {LANGS.map((l) => (
             <a href={url(`${l}/${path}`)} aria-current={l === lang ? 'true' : undefined} lang={l}>{l.toUpperCase()}</a>
@@ -43,9 +51,9 @@ const s = t(lang);
       <slot />
     </main>
     <footer class="site-footer">
-      <div class="wrap">
+      <div class="wrap footer-row">
+        <p>{SITE_NAME}{cityName && ` · ${cityName}`}</p>
         <p>{s.footerData}</p>
-        <p>© {new Date().getFullYear()} {SITE_NAME}</p>
       </div>
     </footer>
   </body>

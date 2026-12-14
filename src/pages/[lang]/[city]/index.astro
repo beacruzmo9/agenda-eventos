@@ -1,9 +1,10 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import EventCard from '../../../components/EventCard.astro';
+import EventRow from '../../../components/EventRow.astro';
 import { CITIES, CATEGORIES, LANGS, SITE_NAME, type Lang } from '../../../lib/config';
 import { getUpcomingEvents, getVenues, type EventItem } from '../../../lib/data';
 import { t, categoryName, locales } from '../../../lib/i18n';
+import { dayKey, dayLabel, freeFlag, isMultiDay, priceLabel, shortDate, timeLabel, weekday } from '../../../lib/format';
 
 export function getStaticPaths() {
   return LANGS.flatMap((lang) => CITIES.map((city) => ({ params: { lang, city: city.id }, props: { lang, city } })));
@@ -14,127 +15,226 @@ const s = t(lang);
 const tz = city.timezone;
 const events = getUpcomingEvents(city.id);
 const venues = getVenues(city.id);
+const venueName = (e: EventItem) => venues.get(e.venue_id)?.name ?? e.venue_id;
 
-// Agrupar por día (en la zona horaria de la ciudad). Lo que empezó antes de hoy y sigue → "En curso".
-const dayKey = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d); // AAAA-MM-DD
-const todayKey = dayKey(new Date());
-const groups = new Map<string, EventItem[]>();
-for (const e of events) {
-  const k = dayKey(new Date(e.start));
-  const key = k < todayKey ? 'ongoing' : k;
-  if (!groups.has(key)) groups.set(key, []);
-  groups.get(key)!.push(e);
+// Eventos de varios días (exposiciones…) → lateral "En curso". El resto, por días.
+const ongoing = events.filter((e) => isMultiDay(e, tz)).sort((a, b) => (a.end ?? '').localeCompare(b.end ?? ''));
+const single = events.filter((e) => !isMultiDay(e, tz));
+const days = new Map<string, EventItem[]>();
+for (const e of single) {
+  const k = dayKey(new Date(e.start), tz);
+  if (!days.has(k)) days.set(k, []);
+  days.get(k)!.push(e);
 }
-const ordered = [...groups.entries()].sort(([a], [b]) => (a === 'ongoing' ? -1 : b === 'ongoing' ? 1 : a.localeCompare(b)));
-const dayLabel = (key: string) =>
-  key === 'ongoing'
-    ? s.ongoing
-    : new Intl.DateTimeFormat(locales[lang], { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${key}T12:00:00Z`));
+
+// Avance del finde (el navegador vuelve a comprobar las fechas; la web se regenera cada día).
+const soon = Date.now() + 9 * 86400e3;
+const weekendPreview = single.filter((e) => new Date(e.start).getTime() < soon);
 
 const usedCategories = CATEGORIES.filter((c) => events.some((e) => e.category === c));
-const title = `${city.name} · ${s.tagline} · ${SITE_NAME}`;
+const title = `${s.headingIn(s.heading.today, city.name)} · ${SITE_NAME}`;
+const filterData = (e: EventItem) => ({
+  'data-filterable': '',
+  'data-category': e.category,
+  'data-free': freeFlag(e),
+  'data-start': e.start,
+  'data-end': e.end ?? e.start,
+  'data-search': `${e.title} ${venueName(e)}`.toLowerCase(),
+});
 ---
-<Base lang={lang} title={title} description={`${s.tagline}: ${city.name}`} path={`${city.id}/`}>
-  <h1 class="city-title">{city.name}</h1>
+<Base lang={lang} title={title} description={`${s.tagline}: ${city.name}`} path={`${city.id}/`} cityName={city.name}>
+  <form id="filters" onsubmit="return false">
+    <div class="hero">
+      <div>
+        <p class="hero-date" id="hero-date">&nbsp;</p>
+        <h1 id="heading">{s.headingIn(s.heading.today, city.name)}</h1>
+      </div>
+      <fieldset class="segmented">
+        <legend class="sr-only">{s.when}</legend>
+        {([['today', s.whenToday], ['weekend', s.whenWeekend], ['week', s.whenWeek], ['all', s.whenAll]] as const).map(([v, label], i) => (
+          <label><input type="radio" name="when" value={v} checked={i === 0} /><span>{label}</span></label>
+        ))}
+      </fieldset>
+    </div>
 
-  <form class="filters" id="filters" onsubmit="return false">
-    <input type="search" name="q" placeholder={s.search} aria-label={s.search} class="search" />
-
-    <fieldset class="chips" aria-label={s.when}>
-      <legend class="sr-only">{s.when}</legend>
-      {[
-        ['all', s.whenAll], ['today', s.whenToday], ['weekend', s.whenWeekend], ['week', s.whenWeek], ['month', s.whenMonth],
-      ].map(([v, label], i) => (
-        <label class="chip"><input type="radio" name="when" value={v} checked={i === 0} /><span>{label}</span></label>
-      ))}
-    </fieldset>
-
-    <fieldset class="chips" aria-label={s.price}>
-      <legend class="sr-only">{s.price}</legend>
-      {[
-        ['all', s.priceAll], ['free', s.priceFree], ['paid', s.pricePaid],
-      ].map(([v, label], i) => (
-        <label class="chip"><input type="radio" name="price" value={v} checked={i === 0} /><span>{label}</span></label>
-      ))}
-    </fieldset>
-
-    <fieldset class="chips scroll" aria-label={s.categories}>
-      <legend class="sr-only">{s.categories}</legend>
-      {usedCategories.map((c) => (
-        <label class="chip"><input type="checkbox" name="cat" value={c} /><span>{categoryName(lang, c)}</span></label>
-      ))}
-    </fieldset>
-
-    <div class="result-bar">
-      <span id="count" aria-live="polite">{s.results(events.length)}</span>
-      <button type="reset" class="link-btn" id="clear">{s.clear}</button>
+    <div class="toolbar">
+      <fieldset class="chips">
+        <legend class="sr-only">{s.categories}</legend>
+        <label class="chip"><input type="checkbox" name="allcats" checked /><span>{s.allCategories}</span></label>
+        {usedCategories.map((c) => (
+          <label class="chip"><input type="checkbox" name="cat" value={c} /><span>{categoryName(lang, c)}</span></label>
+        ))}
+        <label class="chip free"><input type="checkbox" name="free" /><span>{s.onlyFree}</span></label>
+      </fieldset>
+      <div class="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+        <label for="q" class="sr-only">{s.search}</label>
+        <input id="q" type="search" name="q" placeholder={s.search} autocomplete="off" />
+      </div>
     </div>
   </form>
 
-  <div id="list">
-    {ordered.map(([key, list]) => (
-      <section class="day" data-day={key}>
-        <h2 class="day-title">{dayLabel(key)}</h2>
-        {list.map((e) => <EventCard event={e} venue={venues.get(e.venue_id)} lang={lang} timezone={tz} />)}
-      </section>
-    ))}
-  </div>
-  <p id="empty" class="empty" hidden>{s.noResults}</p>
+  <div class="columns">
+    <div class="main-col" id="list">
+      <div class="empty" id="empty" hidden>
+        <p id="empty-text"></p>
+        <button type="button" class="link-btn" id="empty-action"></button>
+      </div>
+      {[...days.entries()].map(([key, list]) => (
+        <section class="day" data-day={key}>
+          <h2 class="label day-title" data-label={dayLabel(key, lang)}>{dayLabel(key, lang)}</h2>
+          <div class="card-list">
+            {list.map((e) => <EventRow event={e} venue={venues.get(e.venue_id)} lang={lang} timezone={tz} />)}
+          </div>
+        </section>
+      ))}
+    </div>
 
-  <script is:inline define:vars={{ resultsOne: s.results(1), resultsMany: s.results(2) }}>
+    <aside class="side-col">
+      <section id="weekend-teaser">
+        <div class="section-head">
+          <h2 class="section-title">{s.weekendTitle}</h2>
+          <button type="button" class="link-btn" data-goto="weekend">{s.seeAll}</button>
+        </div>
+        <div class="mini-list">
+          {weekendPreview.map((e) => {
+            const time = timeLabel(e, lang, tz);
+            return (
+              <a class="mini" href={e.url} target="_blank" rel="noopener nofollow" {...filterData(e)} data-teaser>
+                <p class="mini-when" data-start-label>{weekday(e.start, lang, tz)}{time ? ` · ${time}` : ''}</p>
+                <p class="mini-title">{e.title}</p>
+                <p class="mini-meta">{venueName(e)} · {priceLabel(e, lang)}</p>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+
+      {ongoing.length > 0 && (
+        <section id="ongoing">
+          <h2 class="section-title" style="margin-bottom:12px">{s.ongoingTitle}</h2>
+          <p class="section-sub">{s.ongoingSub}</p>
+          <div class="mini-list">
+            {ongoing.map((e) => (
+              <a class="mini" href={e.url} target="_blank" rel="noopener nofollow" {...filterData(e)}>
+                <p class="mini-title">{e.title}</p>
+                <p class="mini-meta">{venueName(e)} · {priceLabel(e, lang)} · {s.until} {shortDate(e.end!, lang, tz)}</p>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+    </aside>
+  </div>
+
+  <script is:inline define:vars={{
+    loc: locales[lang], cityName: city.name, headings: s.heading, headingTpl: s.headingIn('§', city.name),
+    todayLabel: s.today, tomorrowLabel: s.tomorrow, emptyToday: s.emptyToday, emptyTodayNext: s.emptyTodayNext, emptyFilters: s.emptyFilters,
+    showWeekend: s.showWeekend, clearLabel: s.clear,
+  }}>
     (() => {
       const form = document.getElementById('filters');
-      const cards = [...document.querySelectorAll('.event')];
-      const days = [...document.querySelectorAll('.day')];
-      const count = document.getElementById('count');
-      const empty = document.getElementById('empty');
-      const fmt = (n) => (n === 1 ? resultsOne : resultsMany.replace('2', String(n)));
+      const $ = (sel) => [...document.querySelectorAll(sel)];
+      const rows = $('#list [data-filterable]');
+      const teaser = $('[data-teaser]');
+      const ongoing = $('#ongoing [data-filterable]');
+      const allCats = form.elements.allcats;
+      const cats = $('input[name="cat"]');
 
       const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
       const endOfDay = (d) => { const x = new Date(d); x.setHours(23, 59, 59, 999); return x; };
       const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+      const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-      function range(when) {
-        const now = new Date();
-        const today = startOfDay(now);
-        switch (when) {
-          case 'today': return [today, endOfDay(now)];
-          case 'weekend': {
-            const dow = today.getDay(); // 0 = domingo
-            const fri = dow === 0 ? addDays(today, -2) : dow === 6 ? addDays(today, -1) : addDays(today, 5 - dow);
-            return [fri < today ? today : fri, endOfDay(addDays(fri, 2))];
-          }
-          case 'week': return [today, endOfDay(addDays(today, 6))];
-          case 'month': return [today, endOfDay(addDays(today, 29))];
-          default: return [today, null];
-        }
+      const today = startOfDay(new Date());
+      function weekendRange() {
+        const dow = today.getDay(); // 0 = domingo
+        const fri = dow === 0 ? addDays(today, -2) : dow === 6 ? addDays(today, -1) : addDays(today, 5 - dow);
+        return [fri < today ? today : fri, endOfDay(addDays(fri, 2))];
       }
+      function range(when) {
+        if (when === 'today') return [today, endOfDay(today)];
+        if (when === 'weekend') return weekendRange();
+        if (when === 'week') return [today, endOfDay(addDays(today, 6))];
+        return [today, null];
+      }
+
+      // Fecha de hoy y "Hoy"/"Mañana" en los títulos de los días.
+      document.getElementById('hero-date').textContent =
+        new Intl.DateTimeFormat(loc, { weekday: 'long', day: 'numeric', month: 'long' }).format(today);
+      const tKey = key(today), mKey = key(addDays(today, 1));
+      for (const h of $('.day-title')) {
+        const d = h.closest('.day').dataset.day;
+        if (d === tKey) h.textContent = todayLabel;
+        else if (d === mKey) h.textContent = `${tomorrowLabel} · ${h.dataset.label}`;
+      }
+
+      const overlaps = (el, from, to) => new Date(el.dataset.end) >= from && (!to || new Date(el.dataset.start) <= to);
 
       function apply() {
         const data = new FormData(form);
+        const when = String(data.get('when'));
         const q = String(data.get('q') || '').trim().toLowerCase();
-        const [from, to] = range(String(data.get('when')));
-        const price = data.get('price');
-        const cats = data.getAll('cat');
+        const onlyFree = data.has('free');
+        const chosen = data.getAll('cat');
+        const [from, to] = range(when);
+        const passes = (el) =>
+          (!onlyFree || el.dataset.free === '1') &&
+          (chosen.length === 0 || chosen.includes(el.dataset.category)) &&
+          (!q || el.dataset.search.includes(q));
+
         let n = 0;
-        for (const c of cards) {
-          const start = new Date(c.dataset.start);
-          const end = new Date(c.dataset.end);
-          const ok =
-            end >= from && (!to || start <= to) &&
-            (price === 'all' || (price === 'free' ? c.dataset.free === '1' : c.dataset.free === '0')) &&
-            (cats.length === 0 || cats.includes(c.dataset.category)) &&
-            (!q || c.dataset.search.includes(q));
-          c.hidden = !ok;
-          if (ok) n++;
+        for (const r of rows) { r.hidden = !(overlaps(r, from, to) && new Date(r.dataset.end) >= today && passes(r)); if (!r.hidden) n++; }
+        // "Hoy" sin nada: se enseñan los dos próximos días con planes (dentro de una semana).
+        let next = 0;
+        if (n === 0 && when === 'today') {
+          const limit = key(addDays(today, 7));
+          for (const d of $('#list .day')) {
+            if (next >= 2) break;
+            if (d.dataset.day <= tKey || d.dataset.day > limit) continue;
+            let any = false;
+            for (const r of d.querySelectorAll('[data-filterable]')) { r.hidden = !passes(r); if (!r.hidden) any = true; }
+            if (any) next++;
+          }
         }
-        for (const d of days) d.hidden = !d.querySelector('.event:not([hidden])');
-        count.textContent = fmt(n);
+        for (const d of $('#list .day')) d.hidden = !d.querySelector('[data-filterable]:not([hidden])');
+
+        // Avance del finde: solo en "Hoy", máximo 3.
+        const [wf, wt] = weekendRange();
+        let shown = 0;
+        for (const el of teaser) { const ok = when === 'today' && shown < 3 && overlaps(el, wf, wt) && new Date(el.dataset.start) > endOfDay(today) && passes(el); el.hidden = !ok; if (ok) shown++; }
+        document.getElementById('weekend-teaser').hidden = shown === 0;
+
+        let m = 0;
+        for (const el of ongoing) { el.hidden = !(overlaps(el, from, to) && passes(el)); if (!el.hidden) m++; }
+        const og = document.getElementById('ongoing');
+        if (og) og.hidden = m === 0;
+
+        document.getElementById('heading').textContent = headingTpl.replace('§', headings[when]);
+        const empty = document.getElementById('empty');
         empty.hidden = n > 0;
+        if (n === 0) {
+          const filtered = onlyFree || chosen.length || q;
+          document.getElementById('empty-text').textContent = next ? emptyTodayNext : filtered ? emptyFilters : emptyToday;
+          const btn = document.getElementById('empty-action');
+          btn.textContent = filtered ? clearLabel : showWeekend;
+          btn.dataset.action = filtered ? 'clear' : 'weekend';
+          btn.hidden = next > 0 || (!filtered && when !== 'today');
+        }
       }
 
-      form.addEventListener('input', apply);
-      form.addEventListener('reset', () => setTimeout(apply));
+      form.addEventListener('change', (ev) => {
+        if (ev.target === allCats) { if (allCats.checked) cats.forEach((c) => (c.checked = false)); else allCats.checked = !cats.some((c) => c.checked); }
+        else if (ev.target.name === 'cat') allCats.checked = !cats.some((c) => c.checked);
+        apply();
+      });
+      form.addEventListener('input', (ev) => { if (ev.target.name === 'q') apply(); });
+      const go = (when) => { form.elements.when.value = when; apply(); form.scrollIntoView({ behavior: 'smooth' }); };
+      for (const b of $('[data-goto]')) b.addEventListener('click', () => go(b.dataset.goto));
+      document.getElementById('empty-action').addEventListener('click', (ev) => {
+        if (ev.target.dataset.action === 'weekend') return go('weekend');
+        form.elements.q.value = ''; form.elements.free.checked = false; cats.forEach((c) => (c.checked = false)); allCats.checked = true; apply();
+      });
       apply();
     })();
   </script>
