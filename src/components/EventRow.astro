@@ -1,0 +1,38 @@
+---
+import type { EventItem, Venue } from '../lib/data';
+import type { Lang } from '../lib/config';
+import { t, categoryName } from '../lib/i18n';
+import { freeFlag, priceLabel, timeLabel } from '../lib/format';
+
+interface Props {
+  event: EventItem;
+  venue?: Venue;
+  lang: Lang;
+  timezone: string;
+}
+const { event, venue, lang, timezone } = Astro.props;
+const s = t(lang);
+const time = timeLabel(event, lang, timezone);
+const venueName = venue?.name ?? event.venue_id;
+---
+<article
+  class="event"
+  data-filterable
+  data-category={event.category}
+  data-free={freeFlag(event)}
+  data-start={event.start}
+  data-end={event.end ?? event.start}
+  data-search={`${event.title} ${venueName}`.toLowerCase()}
+>
+  <div class="event-time">
+    {time ? <time datetime={event.start}>{time}</time> : <span class="allday">{s.allDay}</span>}
+  </div>
+  <div class="event-body">
+    <h3 class="event-title"><a href={event.url} target="_blank" rel="noopener nofollow">{event.title}</a></h3>
+    <p class="event-venue">{venueName}</p>
+  </div>
+  <p class="event-tags">
+    <span class="tag">{categoryName(lang, event.category)}</span>
+    <span class:list={['tag price', { unknown: event.price.free == null }]}>{priceLabel(event, lang)}</span>
+  </p>
+</article>

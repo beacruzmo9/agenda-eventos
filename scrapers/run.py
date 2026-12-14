@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .common import TZ, SkipSource
 from .dedupe import dedupe
-from .granada import ticketmaster, ugr
+from .granada import ugr
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -28,7 +28,7 @@ DATA = ROOT / "data"
 CONNECTORS = {
     "granada": [
         ("ugr", ugr.fetch),
-        ("ticketmaster", ticketmaster.fetch),
+        # ("ticketmaster", ticketmaster.fetch),  # (S4) fuera: solo fuentes de organizadores
     ],
 }
 
