@@ -140,6 +140,7 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
 | 0 ✅ | Preguntas, arquitectura, plan, repo con CLAUDE.md | Este archivo |
 | 1 ✅ | Esqueleto web Astro + esquema de datos + datos de ejemplo + listado con filtros (tipo, gratis/pago, fecha) + diseño móvil. Publicar en GitHub Pages | Web visible con datos de prueba |
 | 2 ✅ | Primer conector real (UGR; Ayuntamiento bloqueado) + GitHub Action diaria que actualiza y despliega | Web con datos reales que se actualiza sola |
+| R ⏳ | **Rediseño (S4)**: nuevo diseño minimalista suave + portada "Hoy / Este finde" + páginas de artista (seguir; ver "solo en Granada" o "toda su gira"). Maqueta aprobada → implementar en Astro | Web nueva antes de añadir fuentes |
 | 3 | Más fuentes públicas/APIs: UGR, Diputación/Junta, Ticketmaster (y Eventbrite por organizador) + deduplicación | Más cobertura |
 | 4 | Vista calendario | Calendario mensual/semanal |
 | 5 | Lugares (venues.yaml normalizado, página por lugar) + Favoritos de eventos y lugares | Sección "Mis favoritos" |
@@ -156,6 +157,8 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
 - (S0) Multiciudad e idiomas ES/EN previstos desde el principio; solo Granada capital activa.
 - (S2) Los datos generados se guardan en el repo (commit automático del bot) → historial y "último dato bueno" aunque una fuente falle. Si un conector devuelve <30 % de los eventos que tenía, se considera fallo y se conserva lo anterior.
 - (S3) Cambio de nombre: Agendalia → **Ciudad en vivo** (web, bot `CiudadEnVivoBot`, commits del bot `ciudadenvivo-bot`, README, email al Ayuntamiento). Dominio previsto: ciudadenvivo.es.
+- (S4) **Solo fuentes oficiales = organizadores** (Ayuntamiento, UGR, teatros, salas, webs oficiales de artistas). Ticketmaster y demás ticketeras quedan FUERA por ahora (el conector existe pero se saltará siempre: no crear la clave). La propietaria avisará si falta información.
+- (S4) **Antes de más fuentes, se replantea el producto y el diseño** (ver "Rediseño" en sección 8).
 - (S2) La UGR publica muchos seminarios de investigación: se filtran por título para no ahogar la agenda cultural. Revisar el criterio si la propietaria lo pide.
 
 ## 7. Respuestas de la propietaria (S0) y decisiones derivadas
@@ -182,7 +185,14 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
 - (S3a) Nombre cambiado a **Ciudad en vivo** (dominio previsto ciudadenvivo.es).
 - **Fase 3 en curso (S3, 2026-11-24)**: hecho el conector Ticketmaster (con pruebas sin red), la deduplicación entre fuentes y el soporte de "fuente sin clave" (se salta sin error). Entorno cloud: añadidos dipgra.es y app.ticketmaster.com.
 - ⏳ **Pendiente de la propietaria**: crear la clave de Ticketmaster y guardarla en GitHub como secreto `TICKETMASTER_API_KEY` (pasos en el chat de S3). Después, lanzar el workflow a mano y revisar los eventos y lugares que salgan (ajustar `VENUE_ALIASES` y filtros).
-- **Siguiente paso (resto de Fase 3)**: probar Ticketmaster con datos reales; webs de salas con iCal/RSS (Teatro Isabel la Católica, Auditorio/OCG, Centro Lorca, CajaGranada…: comprobar qué publican y sus condiciones); Junta (baja prioridad). Mostrar "también en: …" con el campo `also` (opcional). Si el Ayuntamiento responde, conector de granada.org.
+- (S4, 2026-12-14) PR #3 fusionada: nombre "Ciudad en vivo" publicado (comprobado por la propietaria). La propietaria decide **solo fuentes de organizadores** → Ticketmaster aparcado (NO crear clave).
+- **Rediseño en curso (S4)**: maqueta en https://claude.ai/artifact/BmjKFrnwZsWhRAQq2ZR8sL (privada de la propietaria). Decisiones:
+  - Estilo **minimalista suave**: fondo #F7F5F2, tarjetas blancas con borde #EEEAE4, texto #1C1B19, gris #6B6760, acento granate #A2492F (suave #F4E7E2), letra Inter, esquinas 14–20 px, sin imágenes.
+  - **Portada = "Qué pasa hoy"**: selector Hoy / Este finde / Semana, chips de tipo (+ Gratis), lista "Esta tarde" (hora · título · lugar · tipo · precio · ♡), carrusel "Este finde", "Exposiciones en curso", bloque "Sigue a tus artistas". Barra inferior: Hoy · Calendario · Artistas · Favoritos.
+  - **Página de artista**: Seguir (→ Favoritos, en el navegador), enlace a web oficial, conmutador **"Solo en Granada" / "Toda su gira"** (idea de la propietaria: que el usuario elija), fechas con enlace a entradas, "Ha actuado en Granada" (archivo).
+  - ⚠️ "Toda su gira" exige fechas de otras ciudades: con fuentes solo de organizadores, la vía realista son las **webs oficiales de los artistas** (caso a caso). Hay que hablarlo con la propietaria antes de implementarlo.
+  - Pendiente: que la propietaria revise la maqueta y diga qué cambiar; después, maqueta de escritorio y de calendario si hace falta, y luego implementar.
+- **Siguiente paso (resto de Fase 3, después del rediseño)**: probar Ticketmaster con datos reales; webs de salas con iCal/RSS (Teatro Isabel la Católica, Auditorio/OCG, Centro Lorca, CajaGranada…: comprobar qué publican y sus condiciones); Junta (baja prioridad). Mostrar "también en: …" con el campo `also` (opcional). Si el Ayuntamiento responde, conector de granada.org.
 
 ## 9. Registro de sesiones
 - S0 — 2026-11-23 — Planificación. Arquitectura, evaluación de fuentes, checklist legal, plan por fases. Repo creado. Nombre: Agendalia.
@@ -191,3 +201,4 @@ No es asesoramiento jurídico; revisar con un profesional si la web crece o se m
 - S2b — 2026-11-24 — Reintentos ante errores momentáneos de las fuentes (tras un 503 de la UGR en el primer despliegue).
 - S3a — 2026-11-24 — Cambio de nombre a **Ciudad en vivo** (dominio previsto ciudadenvivo.es). Título de página: "Granada · lema · Ciudad en vivo".
 - S3 — 2026-11-24 — Fase 3 (1.ª parte): conector Ticketmaster (pendiente de clave), deduplicación entre fuentes, Diputación descartada por ahora.
+- S4 — 2026-12-14 — Resumen de pendientes; PR #3 fusionada. La propietaria pide solo fuentes de organizadores (Ticketmaster fuera) y replantear producto y diseño: maqueta móvil (portada + artista) en estilo minimalista suave.
