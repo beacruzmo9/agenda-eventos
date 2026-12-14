@@ -1,0 +1,177 @@
+---
+import Base from '../../../layouts/Base.astro';
+import EventRow from '../../../components/EventRow.astro';
+import CategoryChips from '../../../components/CategoryChips.astro';
+import { CITIES, CATEGORIES, LANGS, SITE_NAME, type Lang } from '../../../lib/config';
+import { getUpcomingEvents, getVenues, type EventItem } from '../../../lib/data';
+import { t, locales } from '../../../lib/i18n';
+import { dayKey, freeFlag, isMultiDay, priceLabel, shortDate } from '../../../lib/format';
+
+export function getStaticPaths() {
+  return LANGS.flatMap((lang) => CITIES.map((city) => ({ params: { lang, city: city.id }, props: { lang, city } })));
+}
+
+const { lang, city } = Astro.props as { lang: Lang; city: (typeof CITIES)[number] };
+const s = t(lang);
+const tz = city.timezone;
+const events = getUpcomingEvents(city.id);
+const venues = getVenues(city.id);
+const venueName = (e: EventItem) => venues.get(e.venue_id)?.name ?? e.venue_id;
+
+// Eventos de un día → puntos en el calendario. Los de varios días (exposiciones) solo en "También en curso".
+const single = events.filter((e) => !isMultiDay(e, tz));
+const ongoing = events.filter((e) => isMultiDay(e, tz));
+const lastDay = single.reduce((m, e) => { const k = dayKey(new Date(e.start), tz); return k > m ? k : m; }, '');
+const usedCategories = CATEGORIES.filter((c) => events.some((e) => e.category === c));
+const title = `${s.calendarTitle(city.name)} · ${SITE_NAME}`;
+---
+<Base lang={lang} title={title} description={`${s.tagline}: ${city.name}`} path={`${city.id}/calendario/`} cityName={city.name} nav={{ city: city.id, active: 'calendar' }}>
+  <form id="filters" onsubmit="return false">
+    <div class="hero">
+      <h1>{s.calendarTitle(city.name)}</h1>
+    </div>
+    <div class="toolbar">
+      <CategoryChips lang={lang} categories={usedCategories} />
+    </div>
+  </form>
+
+  <div class="cal-layout">
+    <section class="cal-box" aria-labelledby="cal-month">
+      <div class="cal-head">
+        <button type="button" class="icon-btn" id="prev" aria-label={s.prevMonth}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        </button>
+        <h2 class="cal-month" id="cal-month" aria-live="polite"></h2>
+        <button type="button" class="icon-btn" id="next" aria-label={s.nextMonth}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+        </button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </section>
+
+    <section class="cal-day-col" aria-live="polite">
+      <h2 class="day-head" id="day-head">&nbsp;</h2>
+      <p class="day-count" id="day-count">{s.pickDay}</p>
+      <div class="card-list" id="day-list">
+        {single.map((e) => <EventRow event={e} venue={venues.get(e.venue_id)} lang={lang} timezone={tz} day={dayKey(new Date(e.start), tz)} />)}
+      </div>
+      <div class="empty" id="day-empty" hidden><p>{s.dayEmpty}</p></div>
+
+      {ongoing.length > 0 && (
+        <div class="cal-ongoing" id="ongoing">
+          <h3 class="label">{s.dayOngoing}</h3>
+          <div class="mini-list">
+            {ongoing.map((e) => (
+              <a class="mini" href={e.url} target="_blank" rel="noopener nofollow"
+                data-filterable data-category={e.category} data-free={freeFlag(e)}
+                data-from={dayKey(new Date(e.start), tz)} data-to={dayKey(new Date(e.end!), tz)}>
+                <p class="mini-title">{e.title}</p>
+                <p class="mini-meta">{venueName(e)} · {priceLabel(e, lang)} · {s.until} {shortDate(e.end!, lang, tz)}</p>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  </div>
+
+  <script is:inline define:vars={{ loc: locales[lang], lastDay, plansOne: s.plansOn(1), plansMany: s.plansOn(2) }}>
+    (() => {
+      const form = document.getElementById('filters');
+      const $ = (sel) => [...document.querySelectorAll(sel)];
+      const rows = $('#day-list [data-filterable]');
+      const ongoing = $('#ongoing [data-filterable]');
+      const allCats = form.elements.allcats;
+      const cats = $('input[name="cat"]');
+      const grid = document.getElementById('cal-grid');
+      const pad = (n) => String(n).padStart(2, '0');
+      const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const plans = (n) => (n === 1 ? plansOne : plansMany.replace('2', String(n)));
+
+      const now = new Date();
+      const todayKey = key(now);
+      const firstMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const last = lastDay && lastDay > todayKey ? new Date(lastDay + 'T12:00:00') : now;
+      const lastMonth = new Date(last.getFullYear(), last.getMonth(), 1);
+
+      const fromHash = /^#\d{4}-\d{2}-\d{2}$/.test(location.hash) && location.hash.slice(1) >= todayKey ? location.hash.slice(1) : null;
+      let selected = fromHash || todayKey;
+      const sel = new Date(selected + 'T12:00:00');
+      let month = new Date(sel.getFullYear(), sel.getMonth(), 1);
+
+      const passes = (el) => {
+        const data = new FormData(form);
+        const chosen = data.getAll('cat');
+        return (!data.has('free') || el.dataset.free === '1') && (chosen.length === 0 || chosen.includes(el.dataset.category));
+      };
+      const countByDay = () => {
+        const m = new Map();
+        for (const r of rows) if (passes(r)) m.set(r.dataset.day, (m.get(r.dataset.day) || 0) + 1);
+        return m;
+      };
+
+      // Cabeceras L M X J V S D según el idioma (semana empieza en lunes).
+      const dows = [...Array(7)].map((_, i) => new Intl.DateTimeFormat(loc, { weekday: 'narrow' }).format(new Date(2024, 0, 1 + i)));
+
+      function drawMonth() {
+        const counts = countByDay();
+        document.getElementById('cal-month').textContent = new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(month);
+        document.getElementById('prev').disabled = month <= firstMonth;
+        document.getElementById('next').disabled = month >= lastMonth;
+        grid.replaceChildren();
+        for (const d of dows) { const h = document.createElement('div'); h.className = 'cal-dow'; h.setAttribute('aria-hidden', 'true'); h.textContent = d; grid.append(h); }
+        const offset = (month.getDay() + 6) % 7;
+        for (let i = 0; i < offset; i++) { const b = document.createElement('div'); b.className = 'cal-blank'; grid.append(b); }
+        const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+        for (let d = 1; d <= days; d++) {
+          const date = new Date(month.getFullYear(), month.getMonth(), d);
+          const k = key(date);
+          const n = counts.get(k) || 0;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'cal-cell' + (n ? '' : ' empty-day') + (k === todayKey ? ' today' : '');
+          b.disabled = k < todayKey;
+          b.setAttribute('aria-pressed', String(k === selected));
+          b.setAttribute('aria-label', new Intl.DateTimeFormat(loc, { weekday: 'long', day: 'numeric', month: 'long' }).format(date) + (n ? ` · ${plans(n)}` : ''));
+          b.dataset.day = k;
+          const num = document.createElement('span'); num.textContent = d; b.append(num);
+          const dots = document.createElement('span'); dots.className = 'cal-dots'; dots.setAttribute('aria-hidden', 'true');
+          for (let i = 0; i < Math.min(n, 3); i++) dots.append(document.createElement('i'));
+          b.append(dots);
+          grid.append(b);
+        }
+      }
+
+      function showDay() {
+        const date = new Date(selected + 'T12:00:00');
+        document.getElementById('day-head').textContent = new Intl.DateTimeFormat(loc, { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+        let n = 0;
+        for (const r of rows) { r.hidden = !(r.dataset.day === selected && passes(r)); if (!r.hidden) n++; }
+        document.getElementById('day-list').hidden = n === 0;
+        document.getElementById('day-empty').hidden = n > 0;
+        document.getElementById('day-count').textContent = n ? plans(n) : '';
+        let m = 0;
+        for (const o of ongoing) { o.hidden = !(o.dataset.from <= selected && o.dataset.to >= selected && passes(o)); if (!o.hidden) m++; }
+        const og = document.getElementById('ongoing'); if (og) og.hidden = m === 0;
+      }
+
+      grid.addEventListener('click', (ev) => {
+        const b = ev.target.closest('.cal-cell');
+        if (!b || b.disabled) return;
+        selected = b.dataset.day;
+        history.replaceState(null, '', '#' + selected);
+        for (const c of grid.querySelectorAll('.cal-cell')) c.setAttribute('aria-pressed', String(c === b));
+        showDay();
+        if (window.matchMedia('(max-width: 767px)').matches) document.getElementById('day-head').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      document.getElementById('prev').addEventListener('click', () => { month = new Date(month.getFullYear(), month.getMonth() - 1, 1); drawMonth(); });
+      document.getElementById('next').addEventListener('click', () => { month = new Date(month.getFullYear(), month.getMonth() + 1, 1); drawMonth(); });
+      form.addEventListener('change', (ev) => {
+        if (ev.target === allCats) { if (allCats.checked) cats.forEach((c) => (c.checked = false)); else allCats.checked = !cats.some((c) => c.checked); }
+        else if (ev.target.name === 'cat') allCats.checked = !cats.some((c) => c.checked);
+        drawMonth(); showDay();
+      });
+      drawMonth(); showDay();
+    })();
+  </script>
+</Base>

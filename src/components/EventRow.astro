@@ -9,8 +9,10 @@ interface Props {
   venue?: Venue;
   lang: Lang;
   timezone: string;
+  /** Día AAAA-MM-DD (lo usa el calendario) */
+  day?: string;
 }
-const { event, venue, lang, timezone } = Astro.props;
+const { event, venue, lang, timezone, day } = Astro.props;
 const s = t(lang);
 const time = timeLabel(event, lang, timezone);
 const venueName = venue?.name ?? event.venue_id;
@@ -18,6 +20,7 @@ const venueName = venue?.name ?? event.venue_id;
 <article
   class="event"
   data-filterable
+  data-day={day}
   data-category={event.category}
   data-free={freeFlag(event)}
   data-start={event.start}
